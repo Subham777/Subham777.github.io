@@ -29,9 +29,22 @@ h2{font-size:clamp(28px,3.6vw,40px);font-weight:800}
 .btn:hover{background:var(--soft)}.btn.solid:hover{opacity:.88;background:var(--ink)}
 .btn:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.6}
+.progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:20;pointer-events:none}
+.progress i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--blue),var(--red),var(--amber),var(--green))}
+.spot{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,color-mix(in srgb,var(--blue) 14%,transparent),transparent 62%);opacity:0;transition:opacity .4s}
+[data-tilt]{position:relative;transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;will-change:transform}
+[data-tilt]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),color-mix(in srgb,#fff 16%,transparent),transparent 45%)}
+[data-tilt]:hover::after{opacity:1}
+[data-tilt].lift{box-shadow:0 30px 60px -20px #0006}
+.depth{transform:translateZ(36px)}
+.btn{transition:transform .2s ease-out,background .2s}
 </style>
 </head>
 <body>
+<canvas id="bg3d" aria-hidden="true"></canvas>
+<div class="progress" aria-hidden="true"><i id="prog"></i></div>
+<div class="spot" id="spot" aria-hidden="true"></div>
 
 <style>
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
@@ -48,56 +61,107 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 </nav></header>
 
 <style>
-.hero{padding-bottom:clamp(24px,3vw,40px)}
-.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 48px;align-items:end}
-.hero h1{font-size:clamp(36px,5.4vw,64px);font-weight:800;max-width:20ch}
-.titlecell{grid-column:1/-1}
-.lede{font-size:18px;color:var(--mute);max-width:60ch;margin:0}
-.status{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:16px}
-.status i{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 25%,transparent)}
+.hero{padding-top:clamp(40px,6vw,88px);padding-bottom:clamp(24px,3vw,40px)}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px clamp(32px,5vw,80px);align-items:center}
+.status{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:14px;padding:7px 14px 7px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--green) 40%,var(--rule));background:color-mix(in srgb,var(--green) 8%,var(--bg));margin-bottom:22px}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 22%,transparent)}
+.hero h1{font-size:clamp(46px,6.6vw,84px);font-weight:800;letter-spacing:-.045em;line-height:.98}
+.role{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;margin:18px 0 18px;font-size:clamp(18px,1.9vw,23px);font-weight:700}
+.role span{color:var(--mute);font-weight:600}
+.role span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--mute);margin:0 12px 4px}
+.lede{font-size:clamp(17px,1.5vw,19px);color:var(--mute);max-width:52ch;margin:0 0 26px}
 .ctas{display:flex;flex-wrap:wrap;gap:10px}
-.mail{font-weight:600;margin:12px 0 0;color:var(--mute);font-size:15px}
-.mapbox{margin-top:clamp(24px,3vw,40px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.mail{font-weight:600;margin:14px 0 0;color:var(--mute);font-size:15px}
+.hero-scene{position:relative;display:grid;place-items:center;perspective:1200px;padding:12px 0}
+.engine-card{position:relative;width:min(100%,480px);padding:20px 22px 18px;border:1px solid var(--rule);border-radius:22px;background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:0 40px 80px -32px #0006,0 0 0 1px color-mix(in srgb,var(--blueText) 10%,transparent);transform:rotateX(var(--tilt-x,4deg)) rotateY(var(--tilt-y,-10deg));transform-style:preserve-3d;transition:transform .2s ease-out;animation:engine-hover 7s ease-in-out infinite;backdrop-filter:blur(10px)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--rule);margin-bottom:16px;transform:translateZ(12px)}
+.tab{flex:1;min-height:40px;border:0;background:transparent;border-radius:9px;font:700 13px Figtree,sans-serif;color:var(--mute);cursor:pointer;position:relative;overflow:hidden;padding:0 6px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px #0002}
+.tab:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.tab .bar{position:absolute;left:10%;right:10%;bottom:4px;height:2px;border-radius:2px;background:var(--ink);transform:scaleX(0);transform-origin:0 50%}
+.tab[aria-selected=true] .bar.run{animation:tabbar 6s linear forwards}
+@keyframes tabbar{to{transform:scaleX(1)}}
+.engine-body{transition:opacity .28s ease}
+.engine-body.fade{opacity:0}
+.engine-top a{color:var(--blueText);font-weight:700}
+.engine-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.engine-top b{display:block;font-size:16px;font-weight:800}
+.engine-top small{display:block;color:var(--mute);font-size:13px;font-weight:600;margin-top:2px}
+.engine-health{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--greenText);padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--green) 10%,transparent);white-space:nowrap}
+.engine-health i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.engine-canvas{position:relative;margin:16px 0 14px;height:230px;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--soft) 75%,transparent);transform:translateZ(30px)}
+.engine-canvas svg{width:100%;height:100%;display:block}
+.engine-canvas .wire{fill:none;stroke:color-mix(in srgb,var(--blueText) 55%,var(--rule));stroke-width:1.5;stroke-dasharray:5 7;animation:wire-flow 12s linear infinite}
+.engine-canvas .node{fill:var(--bg);stroke:var(--blueText);stroke-width:2}
+.engine-canvas .node-hot{fill:var(--blueText);stroke:var(--bg);stroke-width:2}
+.engine-canvas text{font:600 11px Figtree,sans-serif;fill:var(--mute)}
+.engine-canvas .node-label{fill:var(--ink);font-weight:800}
+.engine-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;transform:translateZ(18px)}
+.engine-stats div{padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--rule)}
+.engine-stats b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.engine-stats span{display:block;color:var(--mute);font-size:12px;font-weight:600}
+@keyframes engine-hover{0%,100%{translate:0 0}50%{translate:0 -8px}}
+@keyframes wire-flow{to{stroke-dashoffset:-96}}
+.mapbox{margin-top:clamp(28px,4vw,56px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .fig{position:relative;height:300px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{font-family:Figtree,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:20px 32px;margin-top:28px}
+.stn{cursor:pointer;outline:none}
+.stn circle.ring{transition:transform .25s;transform-box:fill-box;transform-origin:center}
+.stn:hover circle.ring,.stn:focus-visible circle.ring{transform:scale(1.35)}
+.stn:focus-visible text{text-decoration:underline}
+.maphint{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:16px;margin-top:28px}
 .figs b{display:block;font-size:clamp(28px,3.2vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
 .figs span{color:var(--mute);font-size:15px}
-@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.fig{height:520px}}
+.fig-card{padding:18px 20px;border:1px solid var(--rule);border-radius:16px;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(6px)}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.engine-card{transform:none;animation:none;width:100%;max-width:560px}}
+@media(max-width:520px){.fig{height:520px}.engine-canvas{height:200px}.engine-stats b{font-size:15px}.engine-stats div{padding:8px 9px}.role{font-size:16px}.role span::before{margin:0 7px 3px}}
+@media(prefers-reduced-motion:reduce){.engine-card,.engine-canvas .wire{animation:none}.engine-card{transition:none}.tab .bar{display:none}}
+@media(max-width:420px){.tab{font-size:12px}}
 </style>
 <section class="band hero" id="top"><div class="wrap">
   <div class="top">
-    <div class="titlecell">
-      <div class="status"><i></i>Available to join immediately · India, open to relocation</div>
-      <h1>Data engineer building streaming and batch pipelines that run for years</h1>
-    </div>
-    <div>
-      <p class="lede">Seven years on Spark, Kafka and AWS: real-time telemetry from 100,000+ smart-grid devices at Lucy Electric, ad-recommendation features at Huawei, and Fund Kundli, my own live mutual fund analytics product.</p>
-    </div>
-    <div>
+    <div class="hero-copy">
+      <div class="status"><i></i>Available to join immediately</div>
+      <h1>Subham Saurabh</h1>
+      <p class="role">Data Engineer<span>Spark, Kafka, AWS</span><span>7 years</span></p>
+      <p class="lede">I build real-time and batch data pipelines that teams can rely on: telemetry from 100,000+ smart-grid devices at Lucy Electric, ad-recommendation data at Huawei, and Fund Kundli, my own live mutual fund analytics product.</p>
       <div class="ctas">
         <button class="btn solid" id="copyMail" type="button">Copy email</button>
         <a class="btn" href="https://www.linkedin.com/in/subhamsaurabh77">LinkedIn</a>
         <a class="btn" href="https://github.com/Subham777">GitHub</a>
       </div>
-      <p class="mail">saurabhsubham00@gmail.com</p>
+      <p class="mail">saurabhsubham00@gmail.com · India, open to relocation</p>
+    </div>
+    <div class="hero-scene" id="heroScene">
+      <div class="engine-card" id="engineCard" role="region" aria-label="Pipelines I have built">
+        <div class="tabs" role="tablist" aria-label="Choose a pipeline">
+          <button class="tab" role="tab" id="tab-0" aria-selected="true" aria-controls="engineBody" type="button">GridKey<span class="bar"></span></button>
+          <button class="tab" role="tab" id="tab-1" aria-selected="false" aria-controls="engineBody" type="button">Huawei Ads<span class="bar"></span></button>
+          <button class="tab" role="tab" id="tab-2" aria-selected="false" aria-controls="engineBody" type="button">Fund Kundli<span class="bar"></span></button>
+        </div>
+        <div class="engine-body" id="engineBody" role="tabpanel" aria-labelledby="tab-0"></div>
+      </div>
     </div>
   </div>
   <div class="mapbox"><div class="fig" id="map" role="img" aria-label="Career line: Huawei 2019 to 2023, Lucy Electric 2023 to 2026, Fund Kundli now"></div></div>
+  <p class="maphint">Click a station to jump to that role.</p>
   <div class="figs">
-    <div><b>7 years</b><span>data and software engineering</span></div>
-    <div><b>100,000+</b><span>devices streamed in real time</span></div>
-    <div><b>6.5M+</b><span>NAV records in Fund Kundli</span></div>
-    <div><b>2×</b><span>Best Contributor, Huawei</span></div>
+    <div data-tilt class="fig-card"><b>7 years</b><span>data and software engineering</span></div>
+    <div data-tilt class="fig-card"><b>100,000+</b><span>devices streamed in real time</span></div>
+    <div data-tilt class="fig-card"><b>6.5M+</b><span>NAV records in Fund Kundli</span></div>
+    <div data-tilt class="fig-card"><b>2×</b><span>Best Contributor, Huawei</span></div>
   </div>
 </div></section>
 
 <style>
 .sec-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px}
 .sec-head p{margin:0;color:var(--mute);max-width:52ch}
-.job{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 40px;padding:28px 0;border-top:1px solid var(--rule)}
+.job{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 40px;padding:28px clamp(18px,3vw,32px);margin-bottom:18px;border:1px solid var(--rule);border-radius:20px;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(8px)}
+.job.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--blue) 60%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+.job .chipline{transform:translateZ(30px)}
 .when{font-weight:700;white-space:nowrap}
 .where{color:var(--mute);font-size:15px}
 .stripe{display:block;width:44px;height:8px;border-radius:4px;margin-bottom:12px}
@@ -113,7 +177,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 <section class="band" id="work"><div class="wrap">
   <div class="sec-head"><h2>Work</h2><p>Each colour matches a line on the map above.</p></div>
 
-  <article class="job">
+  <article class="job" id="job-lucy" data-tilt>
     <div><span class="stripe" style="background:var(--red)"></span><div class="when">Apr 2023 – Dec 2026</div><div class="where">Remote, with UK-based teams</div></div>
     <div>
       <h3>Senior Software Engineer, Data Centre Analytics</h3>
@@ -130,23 +194,25 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
     </div>
   </article>
 
-  <article class="job">
+  <article class="job" id="job-huawei-de" data-tilt>
     <div><span class="stripe" style="background:var(--blue)"></span><div class="when">Jul 2020 – Jan 2023</div><div class="where">Bengaluru</div></div>
     <div>
       <h3>Data Engineer</h3>
       <div class="org">Huawei Technologies India</div>
-      <p class="ctx">Huawei Ads Recommendation: personalised ads for users in Asia-Pacific, Russia and Europe.</p>
       <ul>
+        <li>Data Engineer for Huawei's Ads Recommendation business, building data for personalized advertising that improved user engagement across Asia-Pacific (AAL), Russia and Europe.</li>
         <li>Built Spark (Scala/Java) and Hive pipelines for multiple ad scenarios: filtering, table assembly, discretisation and TFRecord conversion for deep-learning and logistic-regression models.</li>
-        <li>Tuned Spark and Hive jobs, and trained deep and LR models that raised monthly CTR and eCPM for native ads (Best Contributor Award, Mar 2022).</li>
-        <li>Migrated the business's ML workflows to Huawei's new MLOps platform, speeding up training and simplifying deployment (Best Contributor Award, Jul 2022).</li>
-        <li>Owned the team's Jenkins CI/CD pipeline: code-quality checks, vulnerability scans, packaging and production releases.</li>
+        <li>Developed and optimized complex HiveQL and SQL queries for data analysis, meeting business requirements and keeping data accurate.</li>
+        <li>Worked closely with the data science team on feature selection, using data engineering to improve model performance; tuned jobs and models raised monthly CTR and eCPM for native ads (Best Contributor Award, Mar 2022).</li>
+        <li>Led the MLOps integration, migrating the business to a new platform for faster deep-learning model training and deployment (Best Contributor Award, Jul 2022).</li>
+        <li>Served as the Single Point of Contact (SPOC) for the business CI/CD pipeline, owning code quality and vulnerability monitoring.</li>
+        <li>Promoted clean-code practices across the team, improving code quality, readability and maintainability.</li>
       </ul>
-      <div class="chipline"><span>Spark</span><span>Hive</span><span>Scala</span><span>Java</span><span>TFRecords</span><span>MLOps</span><span>Jenkins</span></div>
+      <div class="chipline"><span>Spark</span><span>Hive</span><span>HiveQL</span><span>SQL</span><span>Scala</span><span>Java</span><span>TFRecords</span><span>MLOps</span><span>CI/CD</span></div>
     </div>
   </article>
 
-  <article class="job">
+  <article class="job" id="job-huawei-ase" data-tilt>
     <div><span class="stripe" style="background:color-mix(in srgb,var(--blue) 45%,var(--bg))"></span><div class="when">Sep 2019 – Jun 2020</div><div class="where">Bengaluru</div></div>
     <div>
       <h3>Associate Software Engineer</h3>
@@ -161,14 +227,19 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 </div></section>
 
 <style>
-.alt{background:var(--soft)}
+.alt{background:color-mix(in srgb,var(--soft) 78%,transparent)}
 .feature{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px 48px;background:var(--bg);border:1px solid var(--rule);border-radius:20px;padding:clamp(20px,3vw,36px)}
 .feature h3{font-size:30px;font-weight:800}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--greenText);margin-left:10px;vertical-align:middle}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--green)}
 .stack{color:var(--mute);font-weight:600;margin:6px 0 14px}
 .feature ul{margin:0;padding-left:20px}.feature li{margin:7px 0}
-.flow{display:flex;flex-direction:column;gap:0}
+.flow{display:flex;flex-direction:column;gap:0;position:relative;transform:translateZ(40px)}
+.flow .packet{position:absolute;left:8px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--amber) 55%,transparent);z-index:2;animation:pkt 4.5s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes pkt{0%{top:4px;opacity:0}8%{opacity:1}92%{opacity:1}100%{top:calc(100% - 46px);opacity:0}}
+.step{transition:transform .25s}
+.step:hover{transform:translateX(6px)}
+.step:hover i{background:var(--amber)}
 .step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;position:relative;padding-bottom:18px}
 .step:not(:last-child)::before{content:"";position:absolute;left:11px;top:22px;bottom:-2px;width:6px;background:var(--amber);border-radius:3px}
 .step i{width:28px;height:28px;border-radius:50%;border:6px solid var(--amber);background:var(--bg);position:relative;z-index:1}
@@ -184,7 +255,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 <section class="band alt" id="projects"><div class="wrap">
   <div class="sec-head"><h2>Projects</h2><p>Things I build and run myself.</p></div>
 
-  <article class="feature">
+  <article class="feature" id="fundkundli" data-tilt>
     <div>
       <h3>Fund Kundli<span class="live"><i></i>Live</span></h3>
       <div class="stack">Python · DuckDB · Parquet · GitHub Actions · JavaScript</div>
@@ -196,7 +267,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
         <li>Expense ratios and fund sizes are joined across AMFI sources by normalising scheme names (99.7% and 97.7% matched). The pipeline builds 4,000+ static pages and a weekly newsletter on GitHub Actions at zero hosting cost, with 70+ tests.</li>
       </ul>
     </div>
-    <div class="flow" aria-label="Fund Kundli nightly pipeline">
+    <div class="flow" aria-label="Fund Kundli nightly pipeline"><span class="packet" aria-hidden="true"></span>
       <div class="step"><i></i><div><b>Ingest</b><span>AMFI NAV files, incremental plus a 30-day re-read</span></div></div>
       <div class="step"><i></i><div><b>Clean</b><span>118 unit splits fixed, data-entry spikes removed</span></div></div>
       <div class="step"><i></i><div><b>Store</b><span>Parquet files queried with DuckDB</span></div></div>
@@ -206,12 +277,12 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
   </article>
 
   <div class="minis">
-    <article class="mini">
+    <article class="mini" data-tilt>
       <h3>Spark Doctor</h3>
       <p>An open-source tool that reads a Spark event log and explains why the job is slow: skew, spill, GC pressure, small files and idle executors, each with the settings to fix it. CLI and web app, with a health score for CI.</p>
       <div class="tagline">Python · Starlette · Docker · in progress</div>
     </article>
-    <article class="mini">
+    <article class="mini" data-tilt>
       <h3>DSA Decoded</h3>
       <p>Short videos that explain coding interview problems one idea at a time, starting with arrays, hashing and linked lists.</p>
       <div class="tagline">YouTube and Instagram</div>
@@ -220,7 +291,16 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 </div></section>
 
 <style>
-.skillgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:28px 40px}
+.skilltop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px 48px;align-items:center}
+.globe{position:relative;height:420px;perspective:900px;cursor:grab;touch-action:pan-y;user-select:none;border-radius:24px;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--blue) 10%,transparent),transparent 65%)}
+.globe:active{cursor:grabbing}
+.globe span{position:absolute;left:50%;top:50%;white-space:nowrap;font-size:14px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 88%,transparent);will-change:transform,opacity}
+.globe span.c1{color:var(--red)}.globe span.c2{color:var(--blueText)}.globe span.c3{color:color-mix(in srgb,var(--amber) 70%,var(--ink))}.globe span.c4{color:var(--greenText)}
+.globe-hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:13px;color:var(--mute)}
+.skillgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 32px}
+.skillgrid>div{padding:18px 20px;border:1px solid var(--rule);border-radius:16px;background:color-mix(in srgb,var(--bg) 84%,transparent)}
+@media(max-width:860px){.skilltop{grid-template-columns:minmax(0,1fr)}.globe{height:340px}}
+@media(max-width:520px){.skillgrid{grid-template-columns:minmax(0,1fr)}}
 .skillgrid h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .skillgrid h3 i{width:14px;height:14px;border-radius:50%}
 .skillgrid p{margin:0;color:var(--mute)}
@@ -230,12 +310,15 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 .edu p{margin:0;color:var(--mute)}
 </style>
 <section class="band" id="skills"><div class="wrap">
-  <div class="sec-head"><h2>Skills</h2></div>
+  <div class="sec-head"><h2>Skills</h2><p>Drag the globe to spin it.</p></div>
+  <div class="skilltop">
+  <div class="globe" id="globe" aria-hidden="true"><div class="globe-hint">Drag to spin</div></div>
   <div class="skillgrid">
-    <div><h3><i style="background:var(--red)"></i>Streaming and big data</h3><p>Spark (Structured Streaming, SQL, PySpark), Kafka, Kafka Connect, Schema Registry, Avro, Akka, Hive, HBase, Hadoop</p></div>
-    <div><h3><i style="background:var(--blue)"></i>Cloud and storage</h3><p>AWS (S3, EKS, VPC), Kubernetes, Docker, Cassandra, TimescaleDB, PostgreSQL, DuckDB, Parquet</p></div>
-    <div><h3><i style="background:var(--amber)"></i>Languages</h3><p>Scala, Python, SQL, Java, JavaScript</p></div>
-    <div><h3><i style="background:var(--green)"></i>Practices</h3><p>Pipeline design, data modeling, data quality, Spark and Hive tuning, REST APIs, CI/CD (Jenkins, GitHub Actions), Squish test automation, MLOps</p></div>
+    <div data-tilt><h3><i style="background:var(--red)"></i>Streaming and big data</h3><p>Spark (Structured Streaming, SQL, PySpark), Kafka, Kafka Connect, Schema Registry, Avro, Akka, Hive, HBase, Hadoop</p></div>
+    <div data-tilt><h3><i style="background:var(--blue)"></i>Cloud and storage</h3><p>AWS (S3, EKS, VPC), Kubernetes, Docker, Cassandra, TimescaleDB, PostgreSQL, DuckDB, Parquet</p></div>
+    <div data-tilt><h3><i style="background:var(--amber)"></i>Languages</h3><p>Scala, Python, SQL, Java, JavaScript</p></div>
+    <div data-tilt><h3><i style="background:var(--green)"></i>Practices</h3><p>Pipeline design, data modeling, data quality, Spark and Hive tuning, REST APIs, CI/CD (Jenkins, GitHub Actions), Squish test automation, MLOps</p></div>
+  </div>
   </div>
   <div class="edu">
     <div><h3>Education</h3><p>B.E., Electronics and Communication Engineering<br>Technocrats Institute of Technology, Bhopal (RGPV) · 2014 – 2018 · CGPA 7.8</p></div>
@@ -276,13 +359,26 @@ footer{padding:20px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
 <script>
 {
   const stops=[
-    {y:"2019",t:"Huawei",s:"Associate Software Engineer",c:"#0a5cff",soft:true},
-    {y:"2020",t:"Huawei",s:"Data Engineer, Ads",c:"#0a5cff"},
-    {y:"2023",t:"Lucy Electric",s:"Senior Software Engineer",c:"#e6261f"},
-    {y:"Now",t:"Fund Kundli",s:"Founder, live product",c:"#ffb400",end:true}
+    {y:"2019",t:"Huawei",s:"Associate Software Engineer",c:"#0a5cff",soft:true,go:"job-huawei-ase"},
+    {y:"2020",t:"Huawei",s:"Data Engineer, Ads",c:"#0a5cff",go:"job-huawei-de"},
+    {y:"2023",t:"Lucy Electric",s:"Senior Software Engineer",c:"#e6261f",go:"job-lucy"},
+    {y:"Now",t:"Fund Kundli",s:"Founder, live product",c:"#ffb400",end:true,go:"fundkundli"}
   ];
   const box=document.getElementById('map');
+  const scene=document.getElementById('heroScene');
+  const card=document.getElementById('engineCard');
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&matchMedia('(pointer: fine)').matches){
+    scene.addEventListener('pointermove',e=>{
+      const r=scene.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      card.style.setProperty('--tilt-y',`${-10+x*14}deg`);
+      card.style.setProperty('--tilt-x',`${4-y*10}deg`);
+    });
+    scene.addEventListener('pointerleave',()=>{
+      card.style.setProperty('--tilt-y','-10deg');
+      card.style.setProperty('--tilt-x','4deg');
+    });
+  }
   const draw=()=>{
     const W=box.clientWidth,H=box.clientHeight,vert=W<520;
     let pts;
@@ -293,31 +389,195 @@ footer{padding:20px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1p
       const x1=W*0.18,x2=W*0.30,T=50,B=H-50;
       pts=[[x1,T],[x1,T+(B-T)*0.33],[x2,T+(B-T)*0.66],[x2,B]];
     }
-    let segs='';
+    let segs='',route='';
     for(let i=0;i<pts.length-1;i++){
       const [ax,ay]=pts[i],[bx,by]=pts[i+1],c=stops[i+1].c;
       let d;
       if(!vert){const dy=by-ay,mid=(ax+bx)/2;d=dy===0?`M${ax},${ay}L${bx},${by}`:`M${ax},${ay}L${mid-Math.abs(dy)/2},${ay}L${mid+Math.abs(dy)/2},${by}L${bx},${by}`;}
       else{const dx=bx-ax,mid=(ay+by)/2;d=dx===0?`M${ax},${ay}L${bx},${by}`:`M${ax},${ay}L${ax},${mid-Math.abs(dx)/2}L${bx},${mid+Math.abs(dx)/2}L${bx},${by}`;}
       segs+=`<path d="${d}" stroke="${c}" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      route+=i===0?d:d.replace(/^M/,'L');
     }
     const tail=vert?'':`<path d="M${pts[3][0]},${pts[3][1]}L${W-12},${pts[3][1]}" stroke="#ffb400" stroke-width="14" stroke-dasharray="2 22" stroke-linecap="round"/>`;
     const st=pts.map(([x,y],i)=>{
       const s=stops[i],r=s.end?17:13;
-      const ring=`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--bg)" stroke="${s.c}" stroke-width="${s.end?8:7}"/>`+(s.end?`<circle cx="${x}" cy="${y}" r="5" fill="${s.c}"/>`:'');
+      const ring=`<g class="stn" data-go="${s.go}" tabindex="0" role="link" aria-label="Jump to ${esc(s.t)}, ${esc(s.s)}"><circle class="ring" cx="${x}" cy="${y}" r="${r}" fill="var(--bg)" stroke="${s.c}" stroke-width="${s.end?8:7}"/>`+(s.end?`<circle cx="${x}" cy="${y}" r="5" fill="${s.c}"/>`:'');
       let tx,ty,anchor;
       if(vert){tx=x+34;ty=y-6;anchor='start';}
       else{const above=i<2?false:true;tx=x;ty=above?y-70:y+46;anchor=i===0?'start':i===pts.length-1?'end':'middle';if(i===0)tx=x-14;if(i===pts.length-1)tx=x+14;}
       return ring+`<text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="14" font-weight="700" fill="var(--mute)">${esc(s.y)}</text>`+
         `<text x="${tx}" y="${ty+21}" text-anchor="${anchor}" font-size="18" font-weight="800">${esc(s.t)}</text>`+
-        `<text x="${tx}" y="${ty+40}" text-anchor="${anchor}" font-size="14" fill="var(--mute)">${esc(s.s)}</text>`;
+        `<text x="${tx}" y="${ty+40}" text-anchor="${anchor}" font-size="14" fill="var(--mute)">${esc(s.s)}</text></g>`;
     }).join('');
-    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${segs}${tail}${st}</svg>`;
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const train=still?'':`<path id="routeAll" d="${route}" fill="none" stroke="none"/><g><circle r="9" fill="var(--ink)"/><circle r="4" fill="var(--bg)"/><animateMotion dur="9s" repeatCount="indefinite" rotate="auto"><mpath href="#routeAll"/></animateMotion></g>`;
+    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${segs}${tail}${train}${st}</svg>`;
   };
   const ro=new ResizeObserver(draw);ro.observe(box);
+  const goTo=g=>{const el=document.getElementById(g.dataset.go);if(!el)return;el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');};
+  box.addEventListener('click',e=>{const g=e.target.closest('.stn');if(g)goTo(g);});
+  box.addEventListener('keydown',e=>{const g=e.target.closest('.stn');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();goTo(g);}});
   const copy=async btn=>{try{await navigator.clipboard.writeText('saurabhsubham00@gmail.com');btn.textContent='Copied';}catch(e){btn.textContent='Copy failed: select the address';}setTimeout(()=>btn.textContent='Copy email',1800);};
   document.getElementById('copyMail').addEventListener('click',e=>copy(e.currentTarget));
   document.getElementById('copyMail2').addEventListener('click',e=>copy(e.currentTarget));
+}
+</script>
+<script>
+{
+  const P=[
+    {title:'GridKey stream engine',sub:'Lucy Electric · real-time streaming',badge:'Streaming',
+     nodes:[[50,115,'Devices'],[138,115,'Kafka'],[192,60,'Spark',1],[192,170,'Archive'],[276,60,'Curate'],[276,170,'S3 lake'],[350,115,'Serve',1]],
+     edges:[[0,1],[1,2],[1,3],[2,4],[3,5],[4,6],[5,6],[2,3],[4,5]],routes:[[0,1,2,4,6],[0,1,3,5,6]],
+     labels:{0:'below',1:'below',2:'above',3:'below',4:'above',5:'below',6:'below'},
+     stats:[['4','streaming queries'],['40+','grid metrics'],['3-node','Kafka cluster']]},
+    {title:'Ads recommendation features',sub:'Huawei · Asia-Pacific, Russia, Europe',badge:'Batch + ML',
+     nodes:[[40,150,'Ad logs'],[108,80,'Hive'],[176,150,'Spark',1],[244,80,'TFRecords'],[312,150,'Models'],[364,80,'MLOps',1]],
+     edges:[[0,1],[1,2],[2,3],[3,4],[4,5]],routes:[[0,1,2,3,4,5]],
+     labels:{0:'below',1:'above',2:'below',3:'above',4:'below',5:'above'},
+     stats:[['3','regions served'],['CTR ↑','and eCPM'],['2×','Best Contributor']]},
+    {title:'Fund Kundli nightly pipeline',sub:'My own product · <a href="https://fundkundli.in">fundkundli.in</a>',badge:'Live',
+     nodes:[[40,80,'AMFI'],[108,150,'Ingest'],[176,80,'Clean',1],[244,150,'DuckDB'],[312,80,'Checks'],[364,150,'Publish',1]],
+     edges:[[0,1],[1,2],[2,3],[3,4],[4,5]],routes:[[0,1,2,3,4,5]],
+     labels:{0:'above',1:'below',2:'above',3:'below',4:'above',5:'below'},
+     stats:[['6.5M+','NAV records'],['9','nightly checks'],['70+','automated tests']]}
+  ];
+  const cols=['#ffb400','#00a05a','#e6261f','#0a5cff'];
+  const body=document.getElementById('engineBody'),tabs=[...document.querySelectorAll('.tab')];
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const render=i=>{
+    const d=P[i],N=d.nodes;
+    const wires=d.edges.map(([a,b])=>`<path class="wire" d="M${N[a][0]} ${N[a][1]}L${N[b][0]} ${N[b][1]}"/>`).join('');
+    const routes=d.routes.map((r,k)=>`<path id="rt${i}-${k}" d="M${r.map(n=>N[n][0]+' '+N[n][1]).join('L')}" fill="none" stroke="none"/>`).join('');
+    const pk=still?'':d.routes.flatMap((r,k)=>[0,1].map(j=>`<circle r="${j?3:3.5}" fill="${cols[(k*2+j)%4]}"><animateMotion dur="${3.4+j*.9}s" begin="-${(j*1.7+k*.8).toFixed(1)}s" repeatCount="indefinite"><mpath href="#rt${i}-${k}"/></animateMotion></circle>`)).join('');
+    const nodes=N.map(([x,y,l,h])=>`<circle class="${h?'node-hot':'node'}" cx="${x}" cy="${y}" r="${h?11:10}"/>`).join('');
+    const labels=N.map(([x,y,l,h],k)=>{const up=d.labels[k]==='above';return `<text ${h?'class="node-label"':''} x="${x}" y="${up?y-20:y+31}" text-anchor="middle">${l}</text>`;}).join('');
+    body.innerHTML=`<div class="engine-top"><div><b>${d.title}</b><small>${d.sub}</small></div><span class="engine-health"><i></i>${d.badge}</span></div>
+      <div class="engine-canvas"><svg viewBox="0 0 400 230" role="img" aria-label="${d.title}: ${N.map(n=>n[2]).join(' to ')}">${wires}${routes}${pk}${nodes}${labels}</svg></div>
+      <div class="engine-stats">${d.stats.map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('')}</div>`;
+    body.setAttribute('aria-labelledby','tab-'+i);
+  };
+  let cur=0,timer=null,paused=false;
+  const select=(i,user)=>{
+    cur=i;tabs.forEach((t,k)=>{t.setAttribute('aria-selected',k===i);t.tabIndex=k===i?0:-1;const bar=t.querySelector('.bar');bar.classList.remove('run');});
+    body.classList.add('fade');
+    setTimeout(()=>{render(i);body.classList.remove('fade');},still?0:180);
+    if(!still&&!paused&&!user){void tabs[i].offsetWidth;tabs[i].querySelector('.bar').classList.add('run');}
+    schedule();
+  };
+  const schedule=()=>{clearTimeout(timer);if(still||paused)return;timer=setTimeout(()=>select((cur+1)%P.length),6000);};
+  tabs.forEach((t,k)=>{
+    t.addEventListener('click',()=>{paused=true;select(k,true);});
+    t.addEventListener('keydown',e=>{const n=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(n){e.preventDefault();paused=true;const j=(cur+n+P.length)%P.length;select(j,true);tabs[j].focus();}});
+  });
+  const card=document.getElementById('engineCard');
+  card.addEventListener('pointerenter',()=>{if(!paused){clearTimeout(timer);tabs[cur].querySelector('.bar').classList.remove('run');}});
+  card.addEventListener('pointerleave',()=>{if(!paused)select(cur);});
+  render(0);select(0);
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine=matchMedia('(pointer: fine)').matches;
+  let mx=0,my=0,scrollY0=0;
+
+  /* scroll progress */
+  const prog=document.getElementById('prog');
+  const onScroll=()=>{const h=document.documentElement.scrollHeight-innerHeight;scrollY0=scrollY;prog.style.transform=`scaleX(${h>0?scrollY/h:0})`;};
+  addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+  /* cursor spotlight + hero headline tilt */
+  const spot=document.getElementById('spot');
+  addEventListener('pointermove',e=>{
+    mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
+    if(fine&&!still){spot.style.opacity=1;spot.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;}
+  },{passive:true});
+
+  /* 3D tilt + glare on every card */
+  if(fine&&!still){
+    document.querySelectorAll('[data-tilt]').forEach(el=>{
+      const big=el.offsetWidth>700,amp=big?3:7;
+      el.addEventListener('pointermove',e=>{
+        const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        el.style.transform=`perspective(1000px) rotateX(${(.5-y)*amp}deg) rotateY(${(x-.5)*amp*1.3}deg) translateZ(8px)`;
+        el.style.setProperty('--gx',`${x*100}%`);el.style.setProperty('--gy',`${y*100}%`);el.classList.add('lift');
+      });
+      el.addEventListener('pointerleave',()=>{el.style.transform='';el.classList.remove('lift');});
+    });
+    /* magnetic buttons */
+    document.querySelectorAll('.btn').forEach(b=>{
+      b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.25}px,${(e.clientY-r.top-r.height/2)*.35}px)`;});
+      b.addEventListener('pointerleave',()=>{b.style.transform='';});
+    });
+  }
+
+  /* skills globe */
+  const globe=document.getElementById('globe');
+  const skills=[['Spark',1],['Structured Streaming',1],['Kafka',1],['Kafka Connect',1],['Schema Registry',1],['Avro',1],['Akka',1],['Hive',1],['PySpark',1],['Hadoop',1],
+    ['AWS S3',2],['AWS EKS',2],['VPC',2],['Kubernetes',2],['Docker',2],['Cassandra',2],['TimescaleDB',2],['PostgreSQL',2],['DuckDB',2],['Parquet',2],
+    ['Scala',3],['Python',3],['SQL',3],['Java',3],['JavaScript',3],
+    ['Data modeling',4],['Data quality',4],['Spark tuning',4],['REST APIs',4],['Jenkins CI/CD',4],['GitHub Actions',4],['Squish',4],['MLOps',4]];
+  const tags=skills.map(([t,c])=>{const s=document.createElement('span');s.className='c'+c;s.textContent=t;globe.appendChild(s);return s;});
+  const n=tags.length,base=tags.map((_,i)=>{const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),th=Math.PI*(3-Math.sqrt(5))*i;return [Math.cos(th)*r,y,Math.sin(th)*r];});
+  let ax=.25,ay=0,vx=0,vy=.004,drag=false,lx=0,ly=0;
+  const renderGlobe=()=>{
+    const R=Math.min(globe.clientWidth,globe.clientHeight)*.38,cx=Math.cos(ax),sx=Math.sin(ax),cy=Math.cos(ay),sy=Math.sin(ay);
+    tags.forEach((el,i)=>{let [x,y,z]=base[i];
+      let x1=x*cy+z*sy,z1=-x*sy+z*cy; let y2=y*cx-z1*sx,z2=y*sx+z1*cx;
+      const k=(z2+1.6)/2.6;
+      el.style.transform=`translate(-50%,-50%) translate3d(${(x1*R).toFixed(1)}px,${(y2*R).toFixed(1)}px,${(z2*R).toFixed(1)}px) scale(${(.65+k*.5).toFixed(3)})`;
+      el.style.opacity=(.25+k*.75).toFixed(2);el.style.zIndex=Math.round(k*100);});
+  };
+  globe.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;globe.setPointerCapture(e.pointerId);});
+  globe.addEventListener('pointermove',e=>{if(!drag)return;vy=(e.clientX-lx)*.004;vx=(e.clientY-ly)*-.004;lx=e.clientX;ly=e.clientY;});
+  globe.addEventListener('pointerup',()=>{drag=false;});
+  const spin=()=>{ay+=vy;ax+=vx;if(!drag){vy+=(.004-vy)*.02;vx*=.95;}renderGlobe();requestAnimationFrame(spin);};
+  if(still)renderGlobe();else spin();
+  addEventListener('resize',renderGlobe);
+
+  /* WebGL data-network background */
+  const cv=document.getElementById('bg3d');
+  if(window.THREE){
+    try{
+      const renderer=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+      renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+      const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,1,.1,400);cam.position.z=46;
+      const group=new THREE.Group();scene.add(group);
+      const pal=[0x0a5cff,0xe6261f,0xffb400,0x00a05a];
+      let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+      const N=innerWidth<700?140:260,pos=[],col=[];
+      for(let i=0;i<N;i++){pos.push((rnd()-.5)*110,(rnd()-.5)*70,(rnd()-.5)*80);const c=new THREE.Color(pal[i%4]);col.push(c.r,c.g,c.b);}
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+      group.add(new THREE.Points(g,new THREE.PointsMaterial({size:.9,vertexColors:true,transparent:true,opacity:.9})));
+      const lp=[],edges=[];
+      for(let i=0;i<N;i++){const d=[];for(let j=0;j<N;j++){if(i===j)continue;const dx=pos[i*3]-pos[j*3],dy=pos[i*3+1]-pos[j*3+1],dz=pos[i*3+2]-pos[j*3+2];d.push([dx*dx+dy*dy+dz*dz,j]);}
+        d.sort((a,b)=>a[0]-b[0]);for(let k=0;k<2;k++){const j=d[k][1];if(i<j){edges.push([i,j]);lp.push(pos[i*3],pos[i*3+1],pos[i*3+2],pos[j*3],pos[j*3+1],pos[j*3+2]);}}}
+      const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));
+      const lineMat=new THREE.LineBasicMaterial({color:0x6f8fbf,transparent:true,opacity:.22});
+      group.add(new THREE.LineSegments(lg,lineMat));
+      const P=36,pp=new Float32Array(P*3),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+      group.add(new THREE.Points(pg,new THREE.PointsMaterial({size:1.6,color:0xffb400,transparent:true,opacity:.95})));
+      const trips=[...Array(P)].map(()=>({e:Math.floor(rnd()*edges.length),t:rnd(),v:.004+rnd()*.008}));
+      const size=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};
+      size();addEventListener('resize',size);
+      const theme=()=>{const dark=getComputedStyle(document.body).color.match(/\d+/g)?.[0]>128;lineMat.color.set(dark?0x8aa6d6:0x6f8fbf);lineMat.opacity=dark?.25:.18;};
+      theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+      let t=0;
+      const frame=()=>{
+        t+=.0016;
+        group.rotation.y+=((mx*.5+t)-group.rotation.y)*.04;
+        group.rotation.x+=((my*.3)-group.rotation.x)*.04;
+        cam.position.y=-scrollY0*.012;cam.position.z=46-Math.min(scrollY0*.004,14);
+        trips.forEach((q,i)=>{q.t+=q.v;if(q.t>1){q.t=0;q.e=Math.floor(rnd()*edges.length);}const [a,b]=edges[q.e];
+          for(let k=0;k<3;k++)pp[i*3+k]=pos[a*3+k]+(pos[b*3+k]-pos[a*3+k])*q.t;});
+        pg.attributes.position.needsUpdate=true;
+        renderer.render(scene,cam);
+        if(!still)requestAnimationFrame(frame);
+      };
+      frame();
+    }catch(e){cv.remove();}
+  }else{cv.remove();}
 }
 </script>
 </body>
